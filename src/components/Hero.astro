@@ -116,5 +116,7 @@ const HERO_IMG = '/images/heroes/home.webp';
   @media (max-width: 768px) {
     .hero :global(.scene-hero__img) { top: 0; height: auto; margin-top: 80px; }
     .hero__content-wrap { padding-top: 0; }
+    /* SceneHero's global .container padding zeroes the bottom; match the 80px gap the other pages' heroes have. */
+    section.hero.has-scene > .hero__content-wrap { padding-bottom: 80px; }
   }
 </style>
