@@ -1,4 +1,11 @@
 ---
+// Cloudflare Turnstile (spam defence, Dec 2026). The site key is public and is
+// baked in at BUILD time, the same variable /returns uses: changing it in
+// Netlify needs a redeploy. /api/contact refuses submissions without a token.
+const TURNSTILE_SITE_KEY = import.meta.env.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '';
+if (!TURNSTILE_SITE_KEY) {
+  console.warn('[contact] TURNSTILE_SITE_KEY is not set - the form renders without Turnstile and /api/contact will refuse its submissions.');
+}
 import SceneHero from '../components/SceneHero.astro';
 // Hero scene, 2400x1600 (Pixar-style crew art).
 import { socialImg as heroSocial } from '../lib/sanityImage';
@@ -94,6 +101,30 @@ const socialLinks = SOCIAL_LINKS;
               ></textarea>
               <p class="field-error" id="message-error" hidden>Write us a message.</p>
             </div>
+
+            {TURNSTILE_SITE_KEY && (
+              <div class="form-group">
+                <div
+                  class="cf-turnstile contact-turnstile"
+                  data-sitekey={TURNSTILE_SITE_KEY}
+                  data-theme="dark"
+                  data-action="contact"
+                  data-response-field-name="cf-turnstile-response"
+                ></div>
+                <script is:inline async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+              </div>
+            )}
+
+            {/* Bot traps, kept as the last fields so autofill never groups them
+                with name/email (CSC lost real enquiries that way). Off-screen
+                wrapper rather than display:none, a meaningless name, and out of
+                the tab order and accessibility tree. Astro comment so the note
+                never ships in the page. */}
+            <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
+              <label for="lr-extra-note">Extra note</label>
+              <input type="text" id="lr-extra-note" name="lr_extra_note" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            </div>
+            <input type="hidden" name="lr_ts_load" id="lr-ts-load" value="" />
 
             {/* Disabled until the page script is listening: a press before then
                 was a native GET that put the message in the URL. */}
@@ -209,6 +240,19 @@ const socialLinks = SOCIAL_LINKS;
     const retryBtn = document.getElementById('formRetry');
     const sendAnotherBtn = document.getElementById('formSendAnother');
     const errorDetail = document.getElementById('formErrorDetail');
+    const turnstileWidget = form.querySelector('.cf-turnstile') as HTMLElement | null;
+    const tsLoad = document.getElementById('lr-ts-load') as HTMLInputElement | null;
+    // Load stamp for the time-to-submit check (same clock as the submit stamp).
+    if (tsLoad) tsLoad.value = String(Date.now());
+    const turnstileToken = () =>
+      (form.querySelector('input[name="cf-turnstile-response"]') as HTMLInputElement | null)?.value?.trim() || '';
+    // A Turnstile token is single-use, so every attempt gets a fresh one.
+    const resetTurnstile = () => {
+      const ts = (window as any).turnstile;
+      if (turnstileWidget && ts && typeof ts.reset === 'function') {
+        try { ts.reset(turnstileWidget); } catch { /* not rendered yet */ }
+      }
+    };
 
     function setSending(on: boolean) {
       if (submitBtn) submitBtn.disabled = on;
@@ -295,6 +339,10 @@ const socialLinks = SOCIAL_LINKS;
       if (inFlight || sent) return;
       showResult(null);
       if (!validateFields()) return;
+      if (turnstileWidget && !turnstileToken()) {
+        showResult('error', 'Please wait for the anti-spam check under the message box to finish, then press Send again.');
+        return;
+      }
       inFlight = true;
       setSending(true);
 
@@ -306,6 +354,10 @@ const socialLinks = SOCIAL_LINKS;
         message: String(fd.get('message') || '').trim(),
         // Honeypot checkbox — only present in FormData when ticked.
         botcheck: fd.get('botcheck') ? 'on' : '',
+        lr_extra_note: String(fd.get('lr_extra_note') || ''),
+        lr_ts_load: String(fd.get('lr_ts_load') || ''),
+        lr_ts_submit: String(Date.now()),
+        turnstileToken: turnstileToken(),
         pageUri: window.location.href,
       };
 
@@ -328,6 +380,7 @@ const socialLinks = SOCIAL_LINKS;
       } finally {
         inFlight = false;
         setSending(false);
+        resetTurnstile();
       }
     });
 
@@ -685,4 +738,5 @@ const socialLinks = SOCIAL_LINKS;
       padding: 40px 0 64px;
     }
   }
+  .contact-turnstile { min-height: 65px; }
 </style>
