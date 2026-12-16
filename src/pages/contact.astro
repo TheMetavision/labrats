@@ -1,11 +1,4 @@
 ---
-// Cloudflare Turnstile (spam defence, Dec 2026). The site key is public and is
-// baked in at BUILD time, the same variable /returns uses: changing it in
-// Netlify needs a redeploy. /api/contact refuses submissions without a token.
-const TURNSTILE_SITE_KEY = import.meta.env.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '';
-if (!TURNSTILE_SITE_KEY) {
-  console.warn('[contact] TURNSTILE_SITE_KEY is not set - the form renders without Turnstile and /api/contact will refuse its submissions.');
-}
 import SceneHero from '../components/SceneHero.astro';
 // Hero scene, 2400x1600 (Pixar-style crew art).
 import { socialImg as heroSocial } from '../lib/sanityImage';
@@ -21,6 +14,14 @@ const contactEmail = settings?.contactEmail || 'squeak@labrats.uk';
 // Same accounts, icons and order as the header and footer (src/lib/socialLinks.ts),
 // not the Sanity Social Links field, which still holds old handles.
 const socialLinks = SOCIAL_LINKS;
+
+// Cloudflare Turnstile (spam defence, Dec 2026). The site key is public and is
+// baked in at BUILD time, the same variable /returns uses: changing it in
+// Netlify needs a redeploy. /api/contact refuses submissions without a token.
+const TURNSTILE_SITE_KEY = import.meta.env.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '';
+if (!TURNSTILE_SITE_KEY) {
+  console.warn('[contact] TURNSTILE_SITE_KEY is not set - the form renders without Turnstile and /api/contact will refuse its submissions.');
+}
 ---
 
 <Layout ogImage={heroSocial(HERO_IMG)}
